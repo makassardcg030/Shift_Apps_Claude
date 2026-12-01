@@ -199,8 +199,7 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
     // ---------------------------------------------------------------- logika
     /**
      * Mengisi daftar duty (nama, "06+8") dan next (nama, "14:00").
-     * Duty diurutkan berdasarkan jam mulai. Next = kelompok shift terdekat berikutnya,
-     * hanya jam yang ditampilkan.
+     * Duty diurutkan berdasarkan jam mulai. Next = semua shift yang akan datang hari ini.
      */
     static void compute(List<Entry> entries, long now, List<String[]> duty, List<String[]> next) {
         if (entries.isEmpty()) {
@@ -210,32 +209,40 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
         }
 
         List<Entry> onDuty = new ArrayList<Entry>();
-        long nextStart = Long.MAX_VALUE;
+        List<Entry> todayNext = new ArrayList<Entry>();
+        
         for (Entry e : entries) {
             if (e.start <= now && now < e.end) {
                 onDuty.add(e);
             }
-            if (e.start > now && e.start < nextStart) {
-                nextStart = e.start;
+            if (e.start > now && sameDay(e.start, now)) {
+                todayNext.add(e);
             }
         }
+        
         Collections.sort(onDuty, new Comparator<Entry>() {
             @Override
             public int compare(Entry a, Entry b) {
                 return a.start < b.start ? -1 : (a.start > b.start ? 1 : 0);
             }
         });
+        
+        Collections.sort(todayNext, new Comparator<Entry>() {
+            @Override
+            public int compare(Entry a, Entry b) {
+                return a.start < b.start ? -1 : (a.start > b.start ? 1 : 0);
+            }
+        });
+        
         for (Entry e : onDuty) {
             duty.add(new String[]{e.name, String.format(Locale.US, "%02d+%d", e.hour, e.dur)});
         }
-        if (nextStart != Long.MAX_VALUE) {
-            String hhmm = fmt("HH:mm", nextStart);
-            for (Entry e : entries) {
-                if (e.start == nextStart) {
-                    next.add(new String[]{e.name, hhmm});
-                }
-            }
+        
+        for (Entry e : todayNext) {
+            String hhmm = fmt("HH:mm", e.start);
+            next.add(new String[]{e.name, hhmm});
         }
+        
         if (duty.isEmpty()) {
             duty.add(new String[]{"-", ""});
         }
