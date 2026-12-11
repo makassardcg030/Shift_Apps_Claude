@@ -45,14 +45,21 @@ jobs:
 
       - name: Install stable Android Build Tools
         run: |
-          SDK_ROOT="$GITHUB_WORKSPACE/.android-sdk"
-          mkdir -p "$SDK_ROOT"
-          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+          SDK_ROOT="${ANDROID_SDK_ROOT:?ANDROID_SDK_ROOT is not set}"
+          SDK_MANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDK_MANAGER"
+          yes | "$SDK_MANAGER" \
             --licenses >/dev/null 2>&1 || true
-          "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+          "$SDK_MANAGER" \
             --sdk_root="$SDK_ROOT" \
             "platforms;android-35" "build-tools;35.0.0"
-          sed -i "/^\[app\]/a android.sdk_path = $GITHUB_WORKSPACE/.android-sdk" buildozer.spec
+          mkdir -p "$SDK_ROOT/tools/bin"
+          ln -sfn "$SDK_MANAGER" "$SDK_ROOT/tools/bin/sdkmanager"
+          test -x "$SDK_ROOT/tools/bin/sdkmanager"
+          test -f "$SDK_ROOT/platforms/android-35/android.jar"
+          test -f "$SDK_ROOT/build-tools/35.0.0/aapt"
+          sed -i "/^\[app\]/a android.sdk_path = $SDK_ROOT" buildozer.spec
+          sed -i "/^\[app\]/a android.build_tools_version = 35.0.0" buildozer.spec
 
       - name: Prepare python-for-android with widget receiver
         run: |
@@ -72,8 +79,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
-          key: buildozer-${{ hashFiles('buildozer.spec') }}
-          restore-keys: buildozer-
+          key: buildozer-v2-${{ hashFiles('buildozer.spec') }}
+          restore-keys: buildozer-v2-
 
       - name: Build Signed APK with Buildozer
         env:
