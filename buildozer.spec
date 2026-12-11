@@ -27,6 +27,7 @@ android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
 android.permissions = com.android.alarm.permission.SET_ALARM
 android.release_artifact = aab
+android.skip_update = True
 
 android.accept_sdk_license = True
 

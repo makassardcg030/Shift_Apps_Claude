@@ -43,6 +43,17 @@ jobs:
           pip install --upgrade pip
           pip install "buildozer==1.6.0" "setuptools<81" virtualenv "cython<3.0"
 
+      - name: Install stable Android Build Tools
+        run: |
+          SDK_ROOT="$GITHUB_WORKSPACE/.android-sdk"
+          mkdir -p "$SDK_ROOT"
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+            --licenses >/dev/null 2>&1 || true
+          "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+            --sdk_root="$SDK_ROOT" \
+            "platforms;android-35" "build-tools;35.0.0"
+          sed -i "/^\[app\]/a android.sdk_path = $GITHUB_WORKSPACE/.android-sdk" buildozer.spec
+
       - name: Prepare python-for-android with widget receiver
         run: |
           git clone --depth 1 --branch v2024.01.21 \
