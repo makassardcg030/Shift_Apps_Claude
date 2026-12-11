@@ -59,7 +59,7 @@ jobs:
           test -f "$SDK_ROOT/platforms/android-35/android.jar"
           test -f "$SDK_ROOT/build-tools/35.0.0/aapt"
           sed -i "/^\[app\]/a android.sdk_path = $SDK_ROOT" buildozer.spec
-          sed -i "/^\[app\]/a android.build_tools_version = 35.0.0" buildozer.spec
+          sed -i "s/^android.build_tools_version = .*/android.build_tools_version = 35.0.0/" buildozer.spec
 
       - name: Prepare python-for-android with widget receiver
         run: |
