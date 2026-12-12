@@ -61,4 +61,15 @@ public class WidgetTheme {
     static void fg(RemoteViews v, Context ctx, String viewId, int color) {
         int id = idOf(ctx, viewId); if (id != 0) v.setTextColor(id, color);
     }
+    /**
+     * Mewarnai ImageView berbentuk putih berujung bulat (bg_round_*.xml) lewat setColorFilter.
+     * Tidak seperti setBackgroundColor, cara ini MEMPERTAHANKAN sudut bulat.
+     */
+    static void tint(RemoteViews v, Context ctx, String viewId, int color) {
+        int id = idOf(ctx, viewId); if (id != 0) v.setInt(id, "setColorFilter", color);
+    }
+    /** Warna yang sama dengan transparansi a (0-255); untuk label kecil agar tidak bersaing dengan isi. */
+    static int alpha(int color, int a) {
+        return (color & 0x00FFFFFF) | ((a & 0xFF) << 24);
+    }
 }

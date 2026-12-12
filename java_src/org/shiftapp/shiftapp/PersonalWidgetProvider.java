@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.provider.AlarmClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.Toast;
@@ -74,6 +75,7 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
             ed.remove(KEY_PERSON_PREFIX + id);
         }
         ed.apply();
+        ShiftNotifier.scheduleAll(context);
     }
 
     @Override
@@ -110,6 +112,7 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
             updateWidget(context, manager, id);
         }
         scheduleNext(context);
+        ShiftNotifier.scheduleAll(context);   // notifikasi H-1 jam mengikuti jadwal/nama terbaru
     }
 
     static void updateWidget(Context context, AppWidgetManager manager, int widgetId) {
@@ -120,13 +123,14 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         }
         RemoteViews views = new RemoteViews(pkg, layoutId);
         WidgetTheme.Palette th = WidgetTheme.load(context);
-        WidgetTheme.bg(views, context, "pwidget_root", th.bg);
+        WidgetTheme.tint(views, context, "pbg_border", th.border);
+        WidgetTheme.tint(views, context, "pbg_fill", th.bg);
         WidgetTheme.fg(views, context, "pwidget_name", th.text);
-        WidgetTheme.bg(views, context, "p_duty_row", th.accent);
-        WidgetTheme.fg(views, context, "p_duty_label", th.onAccent);
+        WidgetTheme.tint(views, context, "p_duty_bg", th.accent);
+        WidgetTheme.fg(views, context, "p_duty_label", WidgetTheme.alpha(th.onAccent, 170));
         WidgetTheme.fg(views, context, "pwidget_duty", th.onAccent);
-        WidgetTheme.bg(views, context, "p_next_row", th.nextBg);
-        WidgetTheme.fg(views, context, "p_next_label", th.nextText);
+        WidgetTheme.tint(views, context, "p_next_bg", th.nextBg);
+        WidgetTheme.fg(views, context, "p_next_label", WidgetTheme.alpha(th.nextText, 170));
         WidgetTheme.fg(views, context, "pwidget_next", th.nextText);
         String selectedName = getSelectedName(context, widgetId);
         String raw = prefs(context).getString(KEY_SCHEDULE, "");
@@ -136,6 +140,7 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         int idName = idOf(context, "pwidget_name");
         int idDuty = idOf(context, "pwidget_duty");
         int idNext = idOf(context, "pwidget_next");
+        int idNextLabel = idOf(context, "p_next_label");
         int idBtnAlarm = idOf(context, "pwidget_btn_alarm");
         int idRoot = idOf(context, "pwidget_root");
 
@@ -159,8 +164,9 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
 
         if (selectedName == null || selectedName.isEmpty()) {
             views.setTextViewText(idName, "Ketuk pilih nama ▼");
-            views.setTextViewText(idDuty, "-");
-            views.setTextViewText(idNext, "Belum dipilih");
+            setValue(views, idDuty, "-");
+            views.setTextViewText(idNextLabel, "NEXT");
+            setValue(views, idNext, "Belum dipilih");
             views.setViewVisibility(idBtnAlarm, View.GONE);
             manager.updateAppWidget(widgetId, views);
             return;
@@ -198,20 +204,23 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         }
 
         if (active != null) {
-            views.setTextViewText(idDuty, shiftLabel(active));
+            setValue(views, idDuty, shiftLabel(active));
         } else if (todayOff != null) {
-            views.setTextViewText(idDuty, todayOff.offLabel);
+            setValue(views, idDuty, todayOff.offLabel);
         } else {
-            views.setTextViewText(idDuty, "Off");
+            setValue(views, idDuty, "Off");
         }
 
         // --- Jadwal akan datang: shift / OFF / CUTI, dengan nama hari ---
+        // Hierarki: label kecil memuat hari, nilai besar memuat jam / OFF / CUTI.
         if (upcoming != null) {
             String day = sameDay(upcoming.start, now) ? "Hari ini" : fmt("EEE", upcoming.start);
             String what = upcoming.offLabel != null ? upcoming.offLabel : fmt("HH:mm", upcoming.start);
-            views.setTextViewText(idNext, day + " " + what);
+            views.setTextViewText(idNextLabel, "NEXT \u00B7 " + day.toUpperCase(new Locale("id", "ID")));
+            setValue(views, idNext, what);
         } else {
-            views.setTextViewText(idNext, "Tidak ada jadwal");
+            views.setTextViewText(idNextLabel, "NEXT");
+            setValue(views, idNext, "Tidak ada jadwal");
         }
 
         // --- Alarm: 1 jam sebelum shift KERJA berikutnya (hari mengikuti shift itu) ---
@@ -232,6 +241,12 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         }
 
         manager.updateAppWidget(widgetId, views);
+    }
+
+    /** Nilai besar (jam / OFF / CUTI); teks panjang otomatis diperkecil agar tidak terpotong. */
+    private static void setValue(RemoteViews views, int viewId, String text) {
+        views.setTextViewText(viewId, text);
+        views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, text.length() <= 6 ? 22f : 13f);
     }
 
     private static String shiftLabel(Entry e) {
@@ -333,7 +348,7 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         return context.getResources().getIdentifier(name, "id", context.getPackageName());
     }
 
-    private static SharedPreferences prefs(Context context) {
+    static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
@@ -345,7 +360,7 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         return new SimpleDateFormat(pattern, new Locale("id", "ID")).format(new Date(millis));
     }
 
-    private static List<Entry> parse(String data) {
+    static List<Entry> parse(String data) {
         List<Entry> out = new ArrayList<Entry>();
         if (data == null || data.length() == 0) {
             return out;

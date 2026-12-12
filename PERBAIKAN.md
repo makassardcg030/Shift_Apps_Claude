@@ -24,12 +24,24 @@
 - `buildozer.spec`, nama package, log, nama file `template_jadwal_shift.xlsx` — jangan diubah.
 - `HARI` sudah Indonesia.
 
-## Saran menarik (belum dikerjakan, perlu keputusanmu)
-- **Tema widget ikut tema aplikasi**: butuh kirim `theme` dari Python ke `SharedPreferences` + widget baca tema itu. Mau dibuatkan?
-- **Notifikasi H-1 jam otomatis** tanpa tekan tombol (WorkManager/AlarmManager di widget) — saat ini alarm hanya saat tombol ditekan.
-- **Riwayat & rekap**: total jam kerja per orang per bulan, hitung lembur.
-- **Mode gelap widget personal**: saat ini header putih di file lama, sudah diubah ke gelap.
-- **Backup jadwal ke Google Drive / export CSV**.
+## Saran menarik - status
+- **Tema widget ikut tema aplikasi** - SELESAI. `main.py` menyimpan nama tema (`WidgetTheme.saveTheme`) dan kini juga langsung menyegarkan widget saat tema diganti (`_push_theme_to_widget`). Latar widget diwarnai lewat `ImageView.setColorFilter` (`WidgetTheme.tint`), bukan `setBackgroundColor`, supaya sudut bulat dan bingkai tidak hilang.
+- **Notifikasi H-1 jam otomatis** - SELESAI. `ShiftNotifier` memasang satu alarm per nama yang dipilih di widget personal (jam mulai shift kerja berikutnya - 1 jam; OFF/CUTI dilewati), `ShiftNotifyReceiver` menampilkan notifikasi lalu menjadwalkan shift sesudahnya. Dijadwalkan ulang saat jadwal/nama berubah, reboot, update aplikasi, dan jam/zona waktu diubah. Ada saklar "Pengingat H-1 jam" dan tombol "Izin alarm" di aplikasi.
+- **Mode gelap widget personal** - SELESAI (ikut tema).
+- **Riwayat & rekap** - dilewati sesuai permintaan.
+- **Backup jadwal** - dilewati sesuai permintaan.
+
+## Perapian tampilan widget
+- Blok Duty/Next tetap setinggi sama (isi bisa 1-3 orang). Baris kosong disembunyikan (GONE) sehingga baris yang tersisa membagi tinggi blok, dan font mengikuti jumlah orang (1 orang besar, 3 orang kecil). Ukuran: 2x2 = 15/13/11sp, 4x2 = 17/14/12sp.
+- Semua blok berujung bulat (8dp), kartu luar 12dp dengan bingkai; label DUTY/NEXT dipindah ke dalam blok (hemat ruang).
+- Widget personal: label kecil di atas, nilai besar (jam/OFF/CUTI 22sp); hari dipindah ke label ("NEXT - HARI INI").
+- Tombol alarm dipertegas dengan sudut bulat.
+
+## Perlu diketahui setelah build
+- Android 13+: izin notifikasi muncul saat aplikasi pertama dibuka.
+- Android 12+: agar notifikasi tepat waktu, ketuk "Izin alarm" lalu aktifkan "Alarm & pengingat". Tanpa itu tetap berjalan tapi bisa meleset beberapa menit.
+- Notifikasi hanya dibuat untuk nama yang sedang dipilih di widget personal.
+- `buildozer.spec` naik ke versi 2.5 dan menambah izin POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED.
 
 ## File yang belum kamu lampirkan (penting untuk analisa penuh)
 - `AndroidManifest.xml` (digenerate Buildozer, tapi kalau kamu custom, lampirkan) — perlu cek permission `SET_ALARM`, `SCHEDULE_EXACT_ALARM`, `POST_NOTIFICATIONS`.

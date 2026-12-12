@@ -9,6 +9,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import java.text.SimpleDateFormat;
@@ -67,8 +69,20 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+        if (intent == null) {
+            return;
+        }
+        String a = intent.getAction();
+        if (ACTION_REFRESH.equals(a)) {
             updateAll(context);
+        } else if (Intent.ACTION_BOOT_COMPLETED.equals(a)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)
+                || Intent.ACTION_TIME_CHANGED.equals(a)
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(a)) {
+            // Alarm AlarmManager hilang saat reboot / jam diubah: pasang ulang
+            // (widget tim, widget personal, dan notifikasi H-1 jam).
+            updateAll(context);
+            PersonalWidgetProvider.updateAll(context);
         }
     }
 
@@ -115,20 +129,20 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
             return;
         }
         RemoteViews views = new RemoteViews(pkg, layoutId);
-        // TEMA WIDGET IKUT APLIKASI: baca tema yang disimpan Python, terapkan ke semua baris.
+        // TEMA WIDGET IKUT APLIKASI: baca tema yang disimpan Python, terapkan ke semua bagian.
+        // Latar bulat diwarnai lewat tint() (setColorFilter) agar sudut tidak hilang.
         WidgetTheme.Palette th = WidgetTheme.load(context);
-        WidgetTheme.bg(views, context, "widget_root", th.bg);
-        WidgetTheme.bg(views, context, "w_header", th.card);
+        WidgetTheme.tint(views, context, "bg_border", th.border);
+        WidgetTheme.tint(views, context, "bg_fill", th.bg);
+        WidgetTheme.tint(views, context, "w_header_bg", th.card);
         WidgetTheme.fg(views, context, "w_title", th.text);
         WidgetTheme.fg(views, context, "w_date", th.nextBg);
         WidgetTheme.fg(views, context, "w_time_label", th.muted);
         WidgetTheme.fg(views, context, "w_time", th.text);
-        for (String id : new String[]{"w_h_duty", "w_h_next"}) {
-            WidgetTheme.bg(views, context, id, th.card);
-            WidgetTheme.fg(views, context, id, th.text);
-        }
-        WidgetTheme.bg(views, context, "duty_col", th.accent);
-        WidgetTheme.bg(views, context, "next_col", th.nextBg);
+        WidgetTheme.tint(views, context, "duty_bg", th.accent);
+        WidgetTheme.tint(views, context, "next_bg", th.nextBg);
+        WidgetTheme.fg(views, context, "w_h_duty", WidgetTheme.alpha(th.onAccent, 170));
+        WidgetTheme.fg(views, context, "w_h_next", WidgetTheme.alpha(th.nextText, 170));
         for (int i = 1; i <= ROWS; i++) {
             WidgetTheme.fg(views, context, "duty_name" + i, th.onAccent);
             WidgetTheme.fg(views, context, "duty_time" + i, th.onAccent);
@@ -140,8 +154,9 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
         List<String[]> duty = new ArrayList<String[]>();
         List<String[]> next = new ArrayList<String[]>();
         compute(all, System.currentTimeMillis(), duty, next);
-        fillRows(context, views, "duty", duty);
-        fillRows(context, views, "next", next);
+        boolean small = "shift_widget_small".equals(layoutName);
+        fillRows(context, views, "duty", duty, small);
+        fillRows(context, views, "next", next, small);
 
         Intent launch = context.getPackageManager().getLaunchIntentForPackage(pkg);
         if (launch != null) {
@@ -252,11 +267,20 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
     }
 
     /**
-     * Isi ROWS baris: "1. Nama" + waktu. Kalau lebih dari ROWS orang,
-     * baris terakhir diberi akhiran " +N" (N = sisa yang tidak muat).
+     * Tinggi blok Duty/Next TETAP (isinya bisa 1-3 orang). Supaya tidak ada ruang kosong yang
+     * janggal: baris yang tidak terpakai disembunyikan (GONE) sehingga baris yang tersisa membagi
+     * tinggi blok, dan ukuran font diperbesar saat orangnya sedikit.
+     * Kalau lebih dari ROWS orang, baris terakhir diberi akhiran " +N".
      */
-    private static void fillRows(Context context, RemoteViews views, String prefix, List<String[]> items) {
+    private static void fillRows(Context context, RemoteViews views, String prefix,
+                                 List<String[]> items, boolean small) {
+        int shown = Math.min(Math.max(items.size(), 1), ROWS);
+        float size = rowTextSize(shown, small);
         for (int i = 0; i < ROWS; i++) {
+            int rowId = idOf(context, prefix + "_row" + (i + 1));
+            if (rowId != 0) {
+                views.setViewVisibility(rowId, i < shown ? View.VISIBLE : View.GONE);
+            }
             String name = "";
             String time = "";
             if (i < items.size()) {
@@ -274,7 +298,19 @@ public class ShiftWidgetProvider extends AppWidgetProvider {
             }
             setText(context, views, prefix + "_name" + (i + 1), name);
             setText(context, views, prefix + "_time" + (i + 1), time);
+            if (i < shown) {
+                views.setTextViewTextSize(idOf(context, prefix + "_name" + (i + 1)), TypedValue.COMPLEX_UNIT_SP, size);
+                views.setTextViewTextSize(idOf(context, prefix + "_time" + (i + 1)), TypedValue.COMPLEX_UNIT_SP, size);
+            }
         }
+    }
+
+    /** Ukuran font (sp) menurut jumlah orang yang tampil: sedikit orang -> huruf lebih besar. */
+    private static float rowTextSize(int shown, boolean small) {
+        if (small) {
+            return shown <= 1 ? 15f : (shown == 2 ? 13f : 11f);
+        }
+        return shown <= 1 ? 17f : (shown == 2 ? 14f : 12f);
     }
 
     private static boolean sameDay(long a, long b) {

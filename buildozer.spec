@@ -14,7 +14,7 @@ source.exclude_dirs = tests, tools, bin, venv, java_src, widget_res, .github, .g
 # Ikon aplikasi (simpan gambar logo sebagai icon.png di root folder)
 icon.filename = %(source.dir)s/icon.png
 
-version = 2.4
+version = 2.5
 
 requirements = python3,kivy,pyjnius,openpyxl,et_xmlfile
 
@@ -25,7 +25,7 @@ fullscreen = 0
 android.api = 35
 android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
-android.permissions = com.android.alarm.permission.SET_ALARM
+android.permissions = com.android.alarm.permission.SET_ALARM, android.permission.POST_NOTIFICATIONS, android.permission.SCHEDULE_EXACT_ALARM, android.permission.RECEIVE_BOOT_COMPLETED
 android.release_artifact = aab
 android.build_tools_version = 35.0.0
 

@@ -52,6 +52,7 @@ public class PersonalWidgetConfigActivity extends Activity {
 
                         AppWidgetManager manager = AppWidgetManager.getInstance(PersonalWidgetConfigActivity.this);
                         PersonalWidgetProvider.updateWidget(PersonalWidgetConfigActivity.this, manager, appWidgetId);
+                        ShiftNotifier.scheduleAll(PersonalWidgetConfigActivity.this);
 
                         Intent resultValue = new Intent();
                         resultValue.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);

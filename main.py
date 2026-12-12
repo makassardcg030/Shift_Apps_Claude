@@ -13,6 +13,7 @@ from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
+from kivy.uix.switch import Switch
 from kivy.utils import platform
 
 import schedule_logic as sl
@@ -174,7 +175,7 @@ class ShiftApp(BoxLayout):
 
         # --- KARTU 1: UPLOAD FILE & TEMPLATE ---
         card_upload = RoundedCard(orientation="vertical", padding=dp(14), spacing=dp(10),
-                                  size_hint_y=None, height=dp(160))
+                                  size_hint_y=None, height=dp(206))
         
         row_btns = BoxLayout(spacing=dp(8), size_hint_y=None, height=dp(44))
         self.btn_upload = ModernButton(
@@ -212,6 +213,21 @@ class ShiftApp(BoxLayout):
         row_theme.add_widget(lbl_theme)
         row_theme.add_widget(self.spinner_theme)
         card_upload.add_widget(row_theme)
+
+        # Pengingat otomatis (notifikasi) 1 jam sebelum shift, tanpa menekan tombol alarm
+        row_notify = BoxLayout(spacing=dp(8), size_hint_y=None, height=dp(36))
+        lbl_notify = Label(text="Pengingat H-1 jam:", color=TEXT_MUTED, font_size=dp(12),
+                           size_hint_x=None, width=dp(110), halign="left", valign="middle")
+        lbl_notify.bind(size=lambda *_: setattr(lbl_notify, "text_size", lbl_notify.size))
+        self.switch_notify = Switch(active=True)
+        self.switch_notify.bind(active=self.on_notify_toggle)
+        self.btn_exact = ModernButton(text="Izin alarm", bg=ACCENT_CYAN, size_hint_x=None,
+                                      width=dp(96), font_size=dp(12))
+        self.btn_exact.bind(on_press=self.open_exact_alarm_settings)
+        row_notify.add_widget(lbl_notify)
+        row_notify.add_widget(self.switch_notify)
+        row_notify.add_widget(self.btn_exact)
+        card_upload.add_widget(row_notify)
 
         self.lbl_status = Label(
             text="Belum ada file jadwal yang dimuat.",
@@ -338,6 +354,68 @@ class ShiftApp(BoxLayout):
                     btn.set_bg(ACCENT_BLUE)
 
             self._set_status(f"Tema diubah ke {theme_name}")
+            self._push_theme_to_widget()
+
+    def _push_theme_to_widget(self):
+        """Simpan nama tema ke SharedPreferences lalu segarkan kedua widget agar warnanya ikut."""
+        if platform != "android":
+            return
+        try:
+            from jnius import autoclass
+            ctx = autoclass("org.kivy.android.PythonActivity").mActivity
+            autoclass(PKG + ".WidgetTheme").saveTheme(ctx, self.current_theme_name)
+            autoclass(PKG + ".ShiftWidgetProvider").updateAll(ctx)
+            autoclass(PKG + ".PersonalWidgetProvider").updateAll(ctx)
+        except Exception:
+            pass
+
+    # ---------------- Pengingat otomatis H-1 jam (notifikasi) ----------------
+    def _notifier(self):
+        from jnius import autoclass
+        ctx = autoclass("org.kivy.android.PythonActivity").mActivity
+        return autoclass(PKG + ".ShiftNotifier"), ctx
+
+    def init_notifier(self):
+        """Dipanggil saat aplikasi dibuka: minta izin notifikasi, sinkronkan saklar, jadwalkan ulang."""
+        if platform != "android":
+            return
+        try:
+            notifier, ctx = self._notifier()
+            self.switch_notify.active = bool(notifier.isEnabled(ctx))
+            notifier.requestPermission(ctx)
+            notifier.scheduleAll(ctx)
+        except Exception as exc:
+            self._set_status("Pengingat gagal disiapkan: %s" % exc)
+
+    def on_notify_toggle(self, _, active):
+        if platform != "android":
+            return
+        try:
+            notifier, ctx = self._notifier()
+            notifier.setEnabled(ctx, bool(active))
+            if not active:
+                self._set_status("Pengingat otomatis dimatikan")
+                return
+            notifier.requestPermission(ctx)
+            if notifier.canScheduleExact(ctx):
+                self._set_status("✓ Pengingat otomatis 1 jam sebelum shift aktif")
+            else:
+                self._set_status("Aktif, tapi ketuk 'Izin alarm' agar bunyi tepat waktu")
+        except Exception as exc:
+            self._set_status("Pengingat gagal diatur: %s" % exc)
+
+    def open_exact_alarm_settings(self, *_):
+        if platform != "android":
+            self._set_status("Hanya tersedia di Android")
+            return
+        try:
+            notifier, ctx = self._notifier()
+            if notifier.canScheduleExact(ctx):
+                self._set_status("✓ Izin alarm tepat waktu sudah aktif")
+            else:
+                notifier.openExactAlarmSettings(ctx)
+        except Exception as exc:
+            self._set_status("Gagal membuka pengaturan: %s" % exc)
 
     def download_template(self, *_):
         import shutil
@@ -593,6 +671,7 @@ class MainApp(App):
         self.root_widget.load_saved()
         if self.root_widget.entries:
             self.root_widget._push_to_widget()
+        self.root_widget.init_notifier()
         Clock.schedule_interval(self.root_widget.refresh, 10)
 
     def on_pause(self):

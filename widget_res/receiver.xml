@@ -2,6 +2,13 @@
     <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
     </intent-filter>
+    <!-- Pasang ulang alarm widget & notifikasi H-1 jam setelah reboot / update app / jam diubah -->
+    <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+    </intent-filter>
     <meta-data android:name="android.appwidget.provider" android:resource="@xml/shift_widget_info"/>
 </receiver>
 
@@ -11,6 +18,9 @@
     </intent-filter>
     <meta-data android:name="android.appwidget.provider" android:resource="@xml/personal_widget_info"/>
 </receiver>
+
+<!-- Notifikasi otomatis 1 jam sebelum shift (hanya dipanggil AlarmManager milik aplikasi ini) -->
+<receiver android:name="org.shiftapp.shiftapp.ShiftNotifyReceiver" android:exported="false"/>
 
 <activity android:name="org.shiftapp.shiftapp.PersonalWidgetConfigActivity"
     android:label="Pilih Nama Jadwal"
