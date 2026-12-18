@@ -49,3 +49,12 @@
 - File `buildozer.spec` sudah ada, tapi log build terakhir (`build.log`) kalau pernah gagal build.
 - Versi `main.py` di branch `tambah-sample` (ada di .git) — belum dicek apakah lebih baru dari `main`.
 - File Excel asli (bukan `contoh_jadwal.xlsx`) kalau formatnya beda dari contoh.
+
+# Update V8 - Alarm otomatis di widget personal
+- Alarm kini **otomatis**: tiap nama yang dipilih di widget personal dipasang alarm 1 jam sebelum shift kerja berikutnya (OFF/CUTI dilewati), tanpa menekan tombol apa pun. Setelah bunyi, alarm shift sesudahnya dipasang sendiri.
+- Memakai `AlarmManager.setAlarmClock()`: tepat waktu, tembus Doze, tidak butuh izin "Alarm & pengingat", dan muncul sebagai alarm berikutnya di status bar/aplikasi Jam sistem.
+- Saat bunyi: suara alarm berulang (volume alarm) + getar + layar menyala, berhenti saat ketuk **Matikan** atau otomatis setelah 2 menit.
+- Bar bawah widget personal sekarang status: `Alarm Sen 05:00` (merah), ketuk = hidup/matikan; abu-abu bila mati / tidak ada jadwal.
+- Jadwal ulang otomatis saat: unggah jadwal baru, ganti nama widget, reboot, update app, jam/zona waktu berubah.
+- Izin baru: `USE_FULL_SCREEN_INTENT`. Izin notifikasi (Android 13+) WAJIB diizinkan karena alarm dibunyikan lewat notifikasi.
+- Tombol "Izin alarm" di aplikasi dihilangkan (tidak diperlukan lagi). Versi 2.6.

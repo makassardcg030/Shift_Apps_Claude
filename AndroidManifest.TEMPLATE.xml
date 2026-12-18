@@ -25,6 +25,7 @@ sudah seperti di file itu (sudah ku perbaiki di V2 ini).
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <application android:label="Jadwal Shift App" android:icon="@mipmap/ic_launcher">
         <activity android:name="org.kivy.android.PythonActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>

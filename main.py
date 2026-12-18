@@ -216,8 +216,8 @@ class ShiftApp(BoxLayout):
 
         # Pengingat otomatis (notifikasi) 1 jam sebelum shift, tanpa menekan tombol alarm
         row_notify = BoxLayout(spacing=dp(8), size_hint_y=None, height=dp(36))
-        lbl_notify = Label(text="Pengingat H-1 jam:", color=TEXT_MUTED, font_size=dp(12),
-                           size_hint_x=None, width=dp(110), halign="left", valign="middle")
+        lbl_notify = Label(text="Alarm otomatis H-1 jam:", color=TEXT_MUTED, font_size=dp(12),
+                           size_hint_x=None, width=dp(170), halign="left", valign="middle")
         lbl_notify.bind(size=lambda *_: setattr(lbl_notify, "text_size", lbl_notify.size))
         self.switch_notify = Switch(active=True)
         self.switch_notify.bind(active=self.on_notify_toggle)
@@ -226,7 +226,6 @@ class ShiftApp(BoxLayout):
         self.btn_exact.bind(on_press=self.open_exact_alarm_settings)
         row_notify.add_widget(lbl_notify)
         row_notify.add_widget(self.switch_notify)
-        row_notify.add_widget(self.btn_exact)
         card_upload.add_widget(row_notify)
 
         self.lbl_status = Label(
@@ -394,13 +393,10 @@ class ShiftApp(BoxLayout):
             notifier, ctx = self._notifier()
             notifier.setEnabled(ctx, bool(active))
             if not active:
-                self._set_status("Pengingat otomatis dimatikan")
+                self._set_status("Alarm otomatis dimatikan")
                 return
             notifier.requestPermission(ctx)
-            if notifier.canScheduleExact(ctx):
-                self._set_status("✓ Pengingat otomatis 1 jam sebelum shift aktif")
-            else:
-                self._set_status("Aktif, tapi ketuk 'Izin alarm' agar bunyi tepat waktu")
+            self._set_status("✓ Alarm otomatis 1 jam sebelum shift aktif")
         except Exception as exc:
             self._set_status("Pengingat gagal diatur: %s" % exc)
 

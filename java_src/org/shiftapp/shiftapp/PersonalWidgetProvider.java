@@ -30,6 +30,7 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
     private static final String KEY_PERSON_PREFIX = "personal_name_";
     private static final String ACTION_REFRESH = "org.shiftapp.shiftapp.PERSONAL_REFRESH";
     private static final String ACTION_SET_ALARM = "org.shiftapp.shiftapp.PERSONAL_SET_ALARM";
+    private static final String ACTION_TOGGLE_ALARM = "org.shiftapp.shiftapp.PERSONAL_TOGGLE_ALARM";
     private static final String EXTRA_ALARM_MS = "alarm_target_ms";
     private static final String EXTRA_SHIFT_LABEL = "shift_label";
     private static final long HOUR_MS = 60L * 60L * 1000L;
@@ -61,6 +62,13 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
         String action = intent.getAction();
         if (ACTION_REFRESH.equals(action)) {
             updateAll(context);
+        } else if (ACTION_TOGGLE_ALARM.equals(action)) {
+            // Ketuk bar alarm: hidupkan / matikan alarm otomatis 1 jam sebelum shift
+            boolean on = !ShiftNotifier.isEnabled(context);
+            ShiftNotifier.setEnabled(context, on);
+            updateAll(context);
+            Toast.makeText(context, on ? "Alarm otomatis hidup" : "Alarm otomatis dimatikan",
+                    Toast.LENGTH_SHORT).show();
         } else if (ACTION_SET_ALARM.equals(action)) {
             long targetMs = intent.getLongExtra(EXTRA_ALARM_MS, -1L);
             String label = intent.getStringExtra(EXTRA_SHIFT_LABEL);
@@ -223,22 +231,35 @@ public class PersonalWidgetProvider extends AppWidgetProvider {
             setValue(views, idNext, "Tidak ada jadwal");
         }
 
-        // --- Alarm: 1 jam sebelum shift KERJA berikutnya (hari mengikuti shift itu) ---
-        if (nextWork != null) {
-            long alarmTimeMs = nextWork.start - HOUR_MS;
-            views.setViewVisibility(idBtnAlarm, View.VISIBLE);
-
-            Intent alarmIntent = new Intent(context, PersonalWidgetProvider.class);
-            alarmIntent.setAction(ACTION_SET_ALARM);
-            alarmIntent.putExtra(EXTRA_ALARM_MS, alarmTimeMs);
-            alarmIntent.putExtra(EXTRA_SHIFT_LABEL, "Shift " + selectedName + " (" + fmt("HH:mm", nextWork.start) + ")");
-            PendingIntent alarmPi = PendingIntent.getBroadcast(
-                    context, widgetId + 3000, alarmIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            views.setOnClickPendingIntent(idBtnAlarm, alarmPi);
+        // --- Alarm OTOMATIS: dipasang sendiri 1 jam sebelum shift KERJA berikutnya (lihat ShiftNotifier) ---
+        // Bar di bawah hanya menampilkan statusnya; ketuk untuk hidup/matikan.
+        int idAlarmText = idOf(context, "pwidget_alarm_text");
+        int idAlarmBg = idOf(context, "pwidget_alarm_bg");
+        long alarmAt = ShiftNotifier.nextAlarmTime(context, selectedName);
+        boolean enabled = ShiftNotifier.isEnabled(context);
+        String alarmText;
+        if (!enabled) {
+            alarmText = "Alarm mati \u2022 ketuk hidupkan";
+        } else if (alarmAt > 0L) {
+            String day = sameDay(alarmAt, now) ? "Hari ini" : fmt("EEE", alarmAt);
+            alarmText = "Alarm " + day + " " + fmt("HH:mm", alarmAt);
         } else {
-            views.setViewVisibility(idBtnAlarm, View.GONE);
+            alarmText = "Tidak ada alarm";
         }
+        views.setViewVisibility(idBtnAlarm, View.VISIBLE);
+        if (idAlarmText != 0) {
+            views.setTextViewText(idAlarmText, alarmText);
+        }
+        if (idAlarmBg != 0) {
+            // merah = aktif & terjadwal; abu-abu = mati / tidak ada jadwal
+            views.setInt(idAlarmBg, "setColorFilter", enabled && alarmAt > 0L ? 0xFFDC2626 : 0xFF64748B);
+        }
+        Intent toggle = new Intent(context, PersonalWidgetProvider.class);
+        toggle.setAction(ACTION_TOGGLE_ALARM);
+        PendingIntent togglePi = PendingIntent.getBroadcast(
+                context, widgetId + 3000, toggle,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        views.setOnClickPendingIntent(idBtnAlarm, togglePi);
 
         manager.updateAppWidget(widgetId, views);
     }
